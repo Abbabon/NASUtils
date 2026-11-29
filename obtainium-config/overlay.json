@@ -118,6 +118,17 @@
       }
     },
     {
+      "slug": "armsx3-skip-ios-releases",
+      "profiles": ["*"],
+      "match": { "id": "com.armsx3" },
+      "reason": "Same problem as armsx2-skip-ios-releases: ARMSX3 interleaves iOS-only releases with Android ones. On 2026-11-22 the newest non-prerelease was 'ARMSX3 for iOS 0.0.4 beta' (tag ios-0.0.4, only an .ipa), which failed the weekly validate run until Android 1.7.2 landed two days later. filterReleaseTitlesByRegEx is an inclusion filter on the title, so this keeps 'ARMSX3 <digit>...' and skips 'ARMSX3 for iOS ...'.",
+      "patch": {
+        "additionalSettings": {
+          "filterReleaseTitlesByRegEx": "^ARMSX3 \\d"
+        }
+      }
+    },
+    {
       "slug": "droiddeck-skip-ci-releases",
       "profiles": ["*"],
       "match": { "id": "com.droiddeck.launcher" },

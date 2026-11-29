@@ -172,8 +172,9 @@ def check_release(profile, app, findings, token=None):
             return "failed"
         findings.warn(profile, name, f"release API {exc.code} for {repo}")
         return "failed"
-    except urllib.error.URLError as exc:
-        findings.warn(profile, name, f"network error: {exc.reason}")
+    except (urllib.error.URLError, TimeoutError) as exc:
+        # A read timeout is raised bare, not wrapped in URLError, and has no .reason.
+        findings.warn(profile, name, f"network error: {getattr(exc, 'reason', exc)}")
         return "failed"
 
     remaining = headers.get("x-ratelimit-remaining")
