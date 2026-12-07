@@ -1,7 +1,7 @@
 {
   "_comment": "Pinned upstream base pack. Bump 'version' to adopt a newer release, then re-run build.py + validate.py.",
   "repo": "RJNY/Obtainium-Emulation-Pack",
-  "version": "v8.0.1",
+  "version": "v8.2.0",
   "assets": {
     "standard": "obtainium-emulation-pack-{version}.json"
   }
