@@ -7,7 +7,7 @@ Layout: OUT_DIR/<YYYY-MM-DD - Title>.md, OUT_DIR/raw/<same>.json (raw API respon
 speakers.json maps labels to names: {"*": {"speaker_0": "Host"}, "<note stem>": {"speaker_1": "Guest"}}.
 Done = raw JSON exists (skipped). --rerender rewrites notes from raw JSON, no API calls.
 --polish: `claude -p` (subscription, no API key) fixes names/terms/numbers and names the speakers; stored as
-OUT_DIR/polished/<stem>.json (substring edits only) + speakers.json; raw JSON is never touched. Idempotent.
+OUT_DIR/polished/<stem>.json (substring edits only; optional hand-written `speaker_fixes` relabel turns) + speakers.json; raw JSON is never touched. Idempotent.
 Key: ELEVENLABS_API_KEY from the environment or the repo-root .env. Never logged.
 Last stdout line: "SUMMARY total=N todo=N done=N failed=N". Exit 1 if any episode failed.
 """
@@ -102,15 +102,32 @@ def turns_of(raw):
     return out
 
 
-def render(ep, raw, names, edits=()):
-    """Markdown note: frontmatter + speaker turns. edits: [{turn, old, new}] substring fixes by turn index."""
+def relabel(turns, fixes):
+    """-> one speaker label per turn after `fixes`: [{turns: [first, last], set: label, from?: id}] or
+    [{turns: [first, last], swap: [id, id]}]. Ranges are inclusive turn indexes; a label may be an id or a plain name."""
+    out = [t[0] for t in turns]
+    for f in fixes:
+        a, b = f["turns"]
+        for i in range(max(a, 0), min(b, len(out) - 1) + 1):
+            if "swap" in f:
+                x, y = f["swap"]
+                out[i] = y if out[i] == x else x if out[i] == y else out[i]
+            elif f.get("from", out[i]) == out[i]:
+                out[i] = f["set"]
+    return out
+
+
+def render(ep, raw, names, edits=(), fixes=()):
+    """Markdown note: frontmatter + speaker turns. edits: [{turn, old, new}] substring fixes by turn index.
+    fixes: speaker relabels (see relabel); they never change turn indexes."""
     by_turn = {}
     for e in edits:
         by_turn.setdefault(e["turn"], []).append(e)
     out = ["---", f"title: {json.dumps(ep['title'], ensure_ascii=False)}", f"date: {ep['date']}",
            f"url: {ep['link'] or ep['url']}", "tags: [podcast, transcript]", "---", "",
            f"# {ep['title']}", ""]
-    for i, (sp, start, body) in enumerate(turns_of(raw)):
+    turns = turns_of(raw)
+    for i, ((_, start, body), sp) in enumerate(zip(turns, relabel(turns, fixes))):
         for e in by_turn.get(i, ()):
             body = body.replace(e["old"], e["new"])
         out += [f"**{names.get(sp, sp)}** [{stamp(start)}]: {body}", ""]
@@ -319,8 +336,8 @@ def main():
                 failed += 1
                 log.error("polish %s FAILED: %s", e["stem"], ex)
         if a.rerender or fresh or not note.exists():
-            edits = json.loads(pp.read_text("utf-8"))["edits"] if pp.exists() else []
-            note.write_text(render(e, raw, load_names(names_file, e["stem"]), edits), "utf-8")
+            pj = json.loads(pp.read_text("utf-8")) if pp.exists() else {}
+            note.write_text(render(e, raw, load_names(names_file, e["stem"]), pj.get("edits", []), pj.get("speaker_fixes", [])), "utf-8")
             log.info("wrote %s", note.name)
     print(f"SUMMARY total={len(eps)} todo={len(todo) - done} done={done} failed={failed}")
     return 1 if failed else 0

@@ -102,6 +102,26 @@ entry of the `edits` list has three fields:
   raises `KeyError`. Check each `old` against the note before rendering.
 - `--polish` skips episodes whose polished file exists, so manual edits are kept.
 
+### Fixing speaker attribution
+
+Diarization errors (swapped ids over a stretch, one person labelled as another) are fixed with an optional
+`speaker_fixes` list in `polished/<stem>.json`. It only relabels existing turns, so turn indexes, and the
+`edits` that use them, do not move. Ranges are inclusive turn indexes:
+
+```json
+"speaker_fixes": [
+  {"turns": [1, 352], "swap": ["speaker_1", "speaker_2"]},
+  {"turns": [57, 57], "set": "Guest Name"},
+  {"turns": [0, 3], "set": "Host", "from": "speaker_0"}
+]
+```
+
+- `swap` exchanges two ids inside the range; other ids are untouched.
+- `set` relabels every turn in the range (or only turns currently labelled `from`). The value is a
+  `speakers.json` id or a plain name. Fixes apply in order, and `swap` and `from` match the id left by earlier fixes.
+- Turn ranges are not stored with timestamps, so find them in the note and its raw JSON. A turn that mixes
+  two people cannot be split this way.
+
 ## Behaviour
 
 - Audio is passed as `source_url` (the podtrac redirect is stripped to `media.transistor.fm`); nothing is downloaded.
