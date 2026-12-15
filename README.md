@@ -138,7 +138,22 @@ python roms/organizeRoms.py /mixed/rom/directory
 
 # Extract all ZIP files recursively
 python roms/unzipRoms.py /rom/directory
+
+# Fill one shared box art folder (all systems, or only the named ones)
+python roms/scrapeBoxart.py /rom/directory --dry-run
+python roms/scrapeBoxart.py /rom/directory N64 "Sega Saturn"
 ```
+
+#### Box art for RetroArch and Daijishou
+
+`scrapeBoxart.py` writes `thumbnails/<RetroArch playlist>/Named_Boxarts/<ROM filename>.png` inside the ROM directory, so it syncs with the ROMs. Art comes from [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails), matched by title and region, or from a system's own `Imgs/` folder. Re-running only fills gaps and lists ROMs with no match. Existing images are never overwritten, so fix a wrong or missing one by saving a PNG under the ROM's filename.
+
+- **RetroArch** (1.17+): set Settings > Directory > Thumbnails to the `thumbnails` folder. Playlist names must match its subfolders. Do not run the playlist thumbnail downloader, which overwrites custom art.
+- **Daijishou**: for each platform, choose Edit > Import Preview Media and select that playlist's `Named_Boxarts` folder. Import again after adding games.
+
+- **No match**: rename the ROM closer to its No-Intro title, or save a cover by hand. The [LaunchBox Games Database](https://gamesdb.launchbox-app.com) is a good source for ROM hacks, prototypes and homebrew.
+
+ROM folder names map to playlists in `SYSTEMS` at the top of the script; edit it to match your library. A full run makes about 30 GitHub API calls against an anonymous limit of 60 per hour, so set `GITHUB_TOKEN` if you run it repeatedly. Self-check: `cd roms && python test_scrapeBoxart.py`.
 
 - **`changes-detector/`** - Website change monitoring service
 

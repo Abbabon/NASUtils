@@ -132,6 +132,8 @@ Metadata enrichment for a live Calibre library in a Docker container on the NAS.
 - **countRoms.py** - Counts ROM files by extension across directories
 - **organizeRoms.py** - Automatically organizes ROM files into system-specific subdirectories based on file extensions
 - **unzipRoms.py** - Recursively extracts ZIP archives and removes originals with logging
+- **scrapeBoxart.py** - Fills `ROM_DIR/thumbnails/<RetroArch playlist>/Named_Boxarts/<ROM filename>.png`, one folder shared by RetroArch (1.17+, matches by ROM filename) and Daijishou (Import Preview Media). Matches ROM names to libretro-thumbnails by title + region, uses a system's `Imgs/` first, never overwrites art or touches ROMs, lists misses. `--dry-run`; optional `GITHUB_TOKEN` for the API limit. Stdlib only
+- **test_scrapeBoxart.py** - Self-check of matching and saving (`python test_scrapeBoxart.py`)
 
 ### Changes Detector (`changes-detector/` directory)
 - **docker-compose.yml** - Docker Compose configuration for changedetection.io service
@@ -214,6 +216,9 @@ python roms/organizeRoms.py /mixed/rom/directory
 
 # Extract all ZIP files recursively
 python roms/unzipRoms.py /rom/directory
+
+# Fill the shared RetroArch/Daijishou box art folder (dry-run first; default is every known system)
+python roms/scrapeBoxart.py /rom/directory N64 --dry-run
 
 # Download a podcast feed (dry-run first), or schedule it daily headless
 python podcast-downloader/podcast_downloader.py https://feeds.megaphone.fm/harmontown /path/to/Audio --dry-run
