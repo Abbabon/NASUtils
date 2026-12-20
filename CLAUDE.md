@@ -134,6 +134,7 @@ Metadata enrichment for a live Calibre library in a Docker container on the NAS.
 - **unzipRoms.py** - Recursively extracts ZIP archives and removes originals with logging
 - **scrapeBoxart.py** - Fills `ROM_DIR/thumbnails/<RetroArch playlist>/Named_Boxarts/<ROM filename>.png`, one folder shared by RetroArch (1.17+, matches by ROM filename) and Daijishou (Import Preview Media). Matches ROM names to libretro-thumbnails by title + region, uses a system's `Imgs/` first, never overwrites art or touches ROMs, lists misses. `--dry-run`; optional `GITHUB_TOKEN` for the API limit. Stdlib only
 - **test_scrapeBoxart.py** - Self-check of matching and saving (`python test_scrapeBoxart.py`)
+- **retrodeck-link.sh** - Runs on the Steam Deck: links RetroDECK's per-system ROM folders and missing BIOS files to the Syncthing-synced `sync/` folders on the SD card (name map `SNES`->`snes`, `PS1`->`psx`...) and points RetroDECK's RetroArch saves/states at `sync/RT-Saves`/`RT-States`, sorted by core. Dry run by default, `--apply` to act, safe to re-run
 
 ### Changes Detector (`changes-detector/` directory)
 - **docker-compose.yml** - Docker Compose configuration for changedetection.io service

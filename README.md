@@ -155,6 +155,17 @@ python roms/scrapeBoxart.py /rom/directory N64 "Sega Saturn"
 
 ROM folder names map to playlists in `SYSTEMS` at the top of the script; edit it to match your library. A full run makes about 30 GitHub API calls against an anonymous limit of 60 per hour, so set `GITHUB_TOKEN` if you run it repeatedly. Self-check: `cd roms && python test_scrapeBoxart.py`.
 
+#### RetroDECK on the Steam Deck
+
+`roms/retrodeck-link.sh` runs on the Steam Deck and points RetroDECK at the Syncthing-synced `sync/roms`, `sync/bios`, `sync/RT-Saves` and `sync/RT-States` on the SD card, so nothing is copied. ROM folders are linked per system (`SNES` -> `snes`, `PS1` -> `psx`), BIOS files RetroDECK lacks are linked, and RetroDECK's RetroArch saves into the synced folders sorted by core, like a standalone RetroArch. Replaced folders go to `retrodeck/backups/pre-sync-links/`, the old `retroarch.cfg` to `retroarch.cfg.pre-sync-links`.
+
+```sh
+~/bin/retrodeck-link.sh           # dry run: prints what it would link
+~/bin/retrodeck-link.sh --apply   # re-run after adding BIOS files or a RetroDECK update
+```
+
+Saves only carry over when RetroDECK runs the same core that made them, since RetroArch files saves by core name. Pick the matching core in ES-DE (Other Settings > Alternative Emulators); standalone emulators such as DuckStation keep their own saves.
+
 - **`changes-detector/`** - Website change monitoring service
 
 ## Changes Detector (`changes-detector/`)
