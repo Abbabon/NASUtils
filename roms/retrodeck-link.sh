@@ -44,7 +44,7 @@ PCEngine|pcengine|NEC - PC Engine - TurboGrafx 16
 PS1|psx|Sony - PlayStation
 PS2|ps2|Sony - PlayStation 2
 PSP|psp|Sony - PlayStation Portable
-Pico 8|pico8|
+Pico 8|pico8|PICO-8
 SNES|snes|Nintendo - Super Nintendo Entertainment System
 Sega Saturn|saturn|Sega - Saturn
 Sega32x|sega32x|Sega - 32X

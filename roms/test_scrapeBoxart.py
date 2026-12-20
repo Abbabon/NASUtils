@@ -49,4 +49,20 @@ with tempfile.TemporaryDirectory() as t:
         (disc / f).touch()
     assert s.rom_names(root / "PS1") == ["Game"]
 
+label = "\n".join(["0" * 127 + "8"] + ["v" * 128] * 127)  # black with one red pixel, then secret orange
+img = s.pico_label(f"__gfx__\n00\n__label__\n{label}\n__sfx__\n", scale=1)
+assert img.startswith(s.PNG) and img.endswith(b"IEND\xaeB`\x82")
+raw = s.zlib.decompress(img[img.index(b"IDAT") + 4:img.index(b"IEND") - 8])
+assert len(raw) == 128 * (1 + 128 * 3) and raw[1 + 127 * 3:1 + 128 * 3] == bytes(s.PICO[8])
+assert raw[(1 + 128 * 3) + 1:(1 + 128 * 3) + 4] == bytes(s.PICO[31])
+assert s.pico_label("__gfx__\n00\n") is None
+
+with tempfile.TemporaryDirectory() as t:
+    pico = Path(t) / "Pico 8"
+    pico.mkdir()
+    for f in ("a.p8", "b.p8.png", "Thumbs.db"):
+        (pico / f).write_bytes(s.PNG)
+    assert s.rom_names(pico) == ["a", "b.p8"]  # ES-DE and RetroArch name .p8.png art "b.p8.png"
+    assert s.pico_art(pico, "b.p8", False)() == s.PNG
+
 print("ok")

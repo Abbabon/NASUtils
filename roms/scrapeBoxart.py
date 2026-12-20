@@ -5,7 +5,9 @@ Usage: scrapeBoxart.py ROM_DIR [SYSTEM ...] [--dry-run]
        SYSTEM is a folder name under ROM_DIR (default: every known one).
 
 Writes ROM_DIR/thumbnails/<RetroArch playlist>/Named_Boxarts/<ROM filename>.png from the
-libretro-thumbnails repos, or from the system's own Imgs/ folder when it has one. Never touches
+libretro-thumbnails repos, or from the system's own Imgs/ folder when it has one. PICO-8 carts
+use their own art: a .p8.png cart is the image, else the cart image from the Lexaloffle BBS, else
+the label stored in the .p8 file. Never touches
 ROMs and never overwrites art: to fix a wrong or missing image, drop in a PNG named like the ROM.
 A full run makes about 30 GitHub API calls (limit 60/hour); set GITHUB_TOKEN if you hit the limit.
 """
@@ -13,12 +15,15 @@ import argparse
 import http.client
 import json
 import os
+import struct
 import re
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+import zlib
 from pathlib import Path
 
 ARCADE = "FBNeo - Arcade Games"
@@ -50,6 +55,7 @@ SYSTEMS = {  # ROM folder -> RetroArch playlist (also the libretro-thumbnails re
     "NeoGeoPocket": "SNK - Neo Geo Pocket",
     "NeoGeoPocketColor": "SNK - Neo Geo Pocket Color",
     "PCEngine": "NEC - PC Engine - TurboGrafx 16",
+    "Pico 8": "PICO-8",
     "PS1": "Sony - PlayStation",
     "PS2": "Sony - PlayStation 2",
     "PSP": "Sony - PlayStation Portable",
@@ -66,11 +72,18 @@ SYSTEMS = {  # ROM folder -> RetroArch playlist (also the libretro-thumbnails re
 }
 ALSO_SEARCH = {"GB": SYSTEMS["GBC"]}  # .gbc files kept in the GB folder
 EXTS = set("""32x 3ds 7z a26 a52 a78 bin cci cdi chd cia cso cue fds gb gba gbc gcm gdi gen gg img iso lnx m3u
-mdf mx1 mx2 n64 nds nes ngc ngp pbp pce rar rom rvz sfc sg smc sms v64 vb wbfs ws wsc z64 zip""".split())
+mdf mx1 mx2 n64 nds nes ngc ngp p8 pbp pce rar rom rvz sfc sg smc sms v64 vb wbfs ws wsc z64 zip""".split())
 SKIP_DIRS = {"imgs", "media", "updates", "@eadir"}
 NEOGEO_DAT = ("https://raw.githubusercontent.com/libretro/FBNeo/master/dats/"
               "FinalBurn Neo (ClrMame Pro XML, Neogeo only).dat")
 PNG = b"\x89PNG\r\n\x1a\n"
+BBS = "https://www.lexaloffle.com/bbs/cposts/{}/{}.p8.png"  # cart id, e.g. celeste-1: its first 2 chars
+PICO = [(0, 0, 0), (29, 43, 83), (126, 37, 83), (0, 135, 81), (171, 82, 54), (95, 87, 79), (194, 195, 199),
+        (255, 241, 232), (255, 0, 77), (255, 163, 0), (255, 236, 39), (0, 228, 54), (41, 173, 255),
+        (131, 118, 156), (255, 119, 168), (255, 204, 170),  # 0-f, then the secret palette g-v
+        (41, 24, 20), (17, 29, 53), (66, 33, 54), (18, 83, 89), (116, 47, 41), (73, 51, 59), (162, 136, 121),
+        (243, 239, 125), (190, 18, 80), (255, 108, 36), (168, 231, 46), (0, 181, 67), (6, 90, 181),
+        (117, 70, 101), (255, 110, 89), (255, 157, 129)]
 ROMAN = ["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"]
 REGIONS = {"U": "USA", "E": "Europe", "J": "Japan", "W": "World"}
 UNWANTED = re.compile(r"\((?:[^)]*\b)?(beta|proto|demo|sample|kiosk|pirate|unl|aftermarket|hack|alt)\b", re.I)
@@ -138,7 +151,8 @@ def rom_names(folder):
         for f in files:
             stem, _, ext = f.rpartition(".")
             ext = ext.lower()
-            if f.startswith(".") or not (ext in EXTS or (ext == "md" and Path(folder).name == "MD")):
+            if f.startswith(".") or not (ext in EXTS or (ext == "md" and Path(folder).name == "MD")
+                                         or f.lower().endswith(".p8.png")):  # PICO-8 cart, stem "x.p8"
                 continue
             if ext in ("bin", "img") and exts & {"cue", "gdi", "ccd"}:
                 continue  # disc tracks; the cue/gdi is the game
@@ -178,6 +192,59 @@ def fetch_art(playlist, name):
     return data
 
 
+def png(rows):
+    """RGB rows -> PNG bytes."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    raw = b"".join(b"\0" + bytes(c for px in row for c in px) for row in rows)
+    head = struct.pack(">IIBBBBB", len(rows[0]), len(rows), 8, 2, 0, 0, 0)
+    return PNG + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+def pico_label(cart, scale=4):
+    """The 128x128 label of a .p8 text cart as a PNG (scaled up, pixels kept sharp), or None."""
+    m = re.search(r"^__label__\n((?:[0-9a-v]{128}\n){127}[0-9a-v]{128})", cart, re.M)
+    if not m:
+        return None
+    return png([[PICO[int(c, 32)] for c in line for _ in range(scale)]
+                for line in m[1].split() for _ in range(scale)])
+
+
+def bbs_cart(stem):
+    """(cart id, image) from the Lexaloffle BBS: the stem as a cart id, else the newest <name>-N."""
+    def fetch(cart_id):
+        try:
+            return get(BBS.format(cart_id[:2], cart_id))
+        except urllib.error.HTTPError:
+            return None
+
+    # celeste_2 is celeste2-0, xzero1.2 is xzero-3: drop "_" before dropping a version number
+    for base in dict.fromkeys([stem, stem.replace("_", ""), re.sub(r"[-_]?\d+(?:[.-]\d+)*$", "", stem)]):
+        if base and (data := fetch(base)):
+            return base, data
+        found = None
+        for n in range(10):  # versions are numbered from 0 without gaps
+            if not (data := fetch(f"{base}-{n}")):
+                break
+            found = f"{base}-{n}", data
+        if found:
+            return found
+    return None
+
+
+def pico_art(folder, rom, dry_run):
+    """Loader for a PICO-8 cart's art, or None."""
+    if (cart := folder / f"{rom}.png").exists():  # x.p8.png: the cart is the image
+        return cart.read_bytes
+    if found := bbs_cart(rom[:-3] if rom.endswith(".p8") else rom):  # no removesuffix: the NAS has 3.8
+        if dry_run:
+            print(f"  {rom}  ->  BBS {found[0]}")
+        return lambda: found[1]
+    path = folder / f"{rom}.p8"
+    label = path.exists() and pico_label(path.read_text(errors="replace"))
+    return (lambda: label) if label else None
+
+
 def save(dest, rom, data):
     """RetroArch looks for the scrubbed name, Daijishou for the exact one; they differ for e.g. '&'."""
     for name in {rom, scrub(rom)}:
@@ -200,7 +267,11 @@ def scrape(rom_dir, system, dry_run):
 
     local = {p.stem: p for p in (rom_dir / system / "Imgs").glob("*.png") if not p.name.startswith(".")}
     jobs = {r: local[r].read_bytes for r in todo if r in local}
-    rest = [r for r in todo if r not in jobs]
+    if system == "Pico 8":
+        for r in todo:
+            if r not in jobs and (art := pico_art(rom_dir / system, r, dry_run)):
+                jobs[r] = art
+    rest = [r for r in todo if r not in jobs and system != "Pico 8"]
     if rest:
         titles = {}
         if system == "NeoGeo":  # romsets have short names (mslug), art uses full titles
