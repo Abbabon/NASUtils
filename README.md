@@ -146,7 +146,7 @@ python roms/scrapeBoxart.py /rom/directory N64 "Sega Saturn"
 
 #### Box art for RetroArch and Daijishou
 
-`scrapeBoxart.py` writes `thumbnails/<RetroArch playlist>/Named_Boxarts/<ROM filename>.png` inside the ROM directory, so it syncs with the ROMs. Art comes from [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails), matched by title and region, or from a system's own `Imgs/` folder. Re-running only fills gaps and lists ROMs with no match. Existing images are never overwritten, so fix a wrong or missing one by saving a PNG under the ROM's filename.
+`scrapeBoxart.py` writes `thumbnails/<RetroArch playlist>/Named_Boxarts/<ROM filename>.png` inside the ROM directory, so it syncs with the ROMs. Art comes from [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails), matched by title and region, or from a system's own `Imgs/` folder. PICO-8 carts use their own art: a `.p8.png` cart is the image, else the cart image from the [Lexaloffle BBS](https://www.lexaloffle.com/bbs/?cat=7) (the filename as a cart id, else the newest `<name>-N`), else the label stored in the `.p8` file. Re-running only fills gaps and lists ROMs with no match. Existing images are never overwritten, so fix a wrong or missing one by saving a PNG under the ROM's filename.
 
 - **RetroArch** (1.17+): set Settings > Directory > Thumbnails to the `thumbnails` folder. Playlist names must match its subfolders. Do not run the playlist thumbnail downloader, which overwrites custom art.
 - **Daijishou**: for each platform, choose Edit > Import Preview Media and select that playlist's `Named_Boxarts` folder. Import again after adding games.
