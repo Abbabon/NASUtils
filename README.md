@@ -157,11 +157,11 @@ ROM folder names map to playlists in `SYSTEMS` at the top of the script; edit it
 
 #### RetroDECK on the Steam Deck
 
-`roms/retrodeck-link.sh` runs on the Steam Deck and points RetroDECK at the Syncthing-synced `sync/roms`, `sync/bios`, `sync/RT-Saves` and `sync/RT-States` on the SD card, so nothing is copied. ROM folders are linked per system (`SNES` -> `snes`, `PS1` -> `psx`), BIOS files RetroDECK lacks are linked, and RetroDECK's RetroArch saves into the synced folders sorted by core, like a standalone RetroArch. Replaced folders go to `retrodeck/backups/pre-sync-links/`, the old `retroarch.cfg` to `retroarch.cfg.pre-sync-links`.
+`roms/retrodeck-link.sh` runs on the Steam Deck and points RetroDECK at the Syncthing-synced `sync/roms`, `sync/bios`, `sync/RT-Saves` and `sync/RT-States` on the SD card, so nothing is copied. ROM folders are linked per system (`SNES` -> `snes`, `PS1` -> `psx`), BIOS files RetroDECK lacks are linked, RetroDECK's RetroArch saves into the synced folders sorted by core, like a standalone RetroArch, and the box art from `scrapeBoxart.py` is linked into ES-DE's `downloaded_media/<system>/covers/`, the layout ES-DE reads (one link per ROM, plus one per game folder). Replaced folders go to `retrodeck/backups/pre-sync-links/`, the old `retroarch.cfg` to `retroarch.cfg.pre-sync-links`.
 
 ```sh
 ~/bin/retrodeck-link.sh           # dry run: prints what it would link
-~/bin/retrodeck-link.sh --apply   # re-run after adding BIOS files or a RetroDECK update
+~/bin/retrodeck-link.sh --apply   # re-run after adding BIOS files or box art, or a RetroDECK update
 ```
 
 Saves only carry over when RetroDECK runs the same core that made them, since RetroArch files saves by core name. Pick the matching core in ES-DE (Other Settings > Alternative Emulators); standalone emulators such as DuckStation keep their own saves.
