@@ -30,7 +30,8 @@ That's four entries to maintain instead of sixty.
 | `overlay.json` | Local additions, patches, and excludes — the only file you normally edit |
 | `profiles.json` | One entry per physical device: which base variant it starts from |
 | `build.py` | Base + overlay → `dist/<profile>.json` |
-| `validate.py` | Structural checks + live GitHub / Forgejo release resolution |
+| `validate.py` | Structural checks + live GitHub / Forgejo release resolution + package ID check |
+| `test_validate.py` | Self-check of the package ID logic (`python test_validate.py`) |
 | `dist/` | Generated, committed — this is what you import on the device |
 | `.cache/` | Downloaded upstream release assets, gitignored |
 
@@ -54,7 +55,8 @@ python validate.py --scope none      # offline structural checks only
 
 ### Rate limits and the token
 
-Live checks issue exactly one request per app — `GET /repos/{owner}/{repo}/releases` — read-only,
+Live checks issue one API request per app — `GET /repos/{owner}/{repo}/releases` — plus a few ranged
+downloads to read the package ID from the chosen APK (these do not count against the API limit). They are read-only,
 against public endpoints, for repos already named in the pack. The token is purely a rate-limit
 lift: unauthenticated GitHub allows 60 requests/hour per IP and a pack holds ~60 apps, while any
 authenticated request gets 5,000/hour.
@@ -126,9 +128,9 @@ is what you want during normal editing. CI uses `--scope all` with the workflow 
 
 | Profile | Device | Base | Apps | Notes |
 | --- | --- | --- | --- | --- |
-| `thor` | AYN Thor | dual-screen | 68 | + Shizuku, Wayfinder, ThorTune; − OdinTools |
-| `odin2` | AYN Odin 2 | standard | 62 | + Shizuku; − WatermelonDS (dual-screen fork) |
-| `nova` | Retroid Pocket Nova | standard | 61 | + Shizuku; − WatermelonDS, OdinTools; ARMSX2 pinned to the Android-13 APK |
+| `thor` | AYN Thor | standard | 86 | + Shizuku, Wayfinder, ThorTune; − OdinTools |
+| `odin2` | AYN Odin 2 | standard | 84 | + Shizuku; − WatermelonDS (dual-screen fork) |
+| `nova` | Retroid Pocket Nova | standard | 83 | + Shizuku; − WatermelonDS, OdinTools; ARMSX2 pinned to the Android-13 APK |
 
 Note: upstream's `dual-screen` variant is a strict **superset** of `standard` (+4 apps as of
 v7.13.0), not a separately curated dual-screen build. Genuine per-device tailoring happens in

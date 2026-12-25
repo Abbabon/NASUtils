@@ -3,7 +3,8 @@
 
 Structural checks run offline on every app. Live checks resolve GitHub (and Forgejo, e.g.
 Codeberg or a self-hosted instance) releases and confirm the release actually carries an APK
-the app's filter will match.
+the app's filter will match, then read the package id inside that APK (a few ranged requests,
+not a full download) and compare it with the pinned id. HTML-sourced apps are not live-checked.
 
 Because the GitHub REST API allows only 60 unauthenticated requests/hour and a pack holds
 ~60 apps, live checks default to the locally-authored apps only. Use --scope all with a
@@ -16,14 +17,18 @@ token to sweep the whole pack:
 """
 
 import argparse
+import functools
+import io
 import json
 import logging
 import os
 import re
+import struct
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -68,6 +73,120 @@ def api_get(url, token=None):
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read()), resp.headers
+
+
+class HttpRangeFile(io.RawIOBase):
+    """Seekable read-only file over HTTP range requests, enough for zipfile to open an APK."""
+
+    BLOCK = 1 << 17
+
+    def __init__(self, url):
+        self.url, self.pos, self.blocks = url, 0, {}
+        with self._get(0) as resp:
+            if resp.status != 206:
+                raise OSError("server does not support range requests")
+            self.size = int(resp.headers["Content-Range"].split("/")[1])
+            self.url = resp.geturl()
+            self.blocks[0] = resp.read()
+
+    def _get(self, index):
+        start = index * self.BLOCK
+        return urllib.request.urlopen(urllib.request.Request(self.url, headers={
+            "User-Agent": USER_AGENT, "Range": f"bytes={start}-{start + self.BLOCK - 1}",
+        }), timeout=30)
+
+    def seekable(self):
+        return True
+
+    def readable(self):
+        return True
+
+    def tell(self):
+        return self.pos
+
+    def seek(self, offset, whence=0):
+        self.pos = offset + (0, self.pos, self.size)[whence]
+        return self.pos
+
+    def read(self, n=-1):
+        end = self.size if n < 0 else min(self.pos + n, self.size)
+        out = b""
+        while self.pos < end:
+            index = self.pos // self.BLOCK
+            if index not in self.blocks:
+                with self._get(index) as resp:
+                    self.blocks[index] = resp.read()
+            start = index * self.BLOCK
+            chunk = self.blocks[index][self.pos - start:end - start]
+            if not chunk:
+                raise OSError("short read")
+            out += chunk
+            self.pos += len(chunk)
+        return out
+
+
+def manifest_package(data):
+    """Return the package attribute from a binary AndroidManifest.xml, or None."""
+    strings, pos = [], 8
+    while pos < len(data):
+        kind, header, size = struct.unpack_from("<HHI", data, pos)
+        if size < 8:
+            return None
+        if kind == 0x0001:  # string pool
+            count, _, flags, base = struct.unpack_from("<IIII", data, pos + 8)
+            for i in range(count):
+                at = pos + base + struct.unpack_from("<I", data, pos + header + 4 * i)[0]
+                if flags & 0x100:  # UTF-8: char length, then byte length, each 1 or 2 bytes
+                    at += 2 if data[at] & 0x80 else 1
+                    length = data[at]
+                    at += 1
+                    if length & 0x80:
+                        length = (length & 0x7F) << 8 | data[at]
+                        at += 1
+                    strings.append(data[at:at + length].decode("utf-8", "replace"))
+                else:
+                    length = struct.unpack_from("<H", data, at)[0]
+                    strings.append(data[at + 2:at + 2 + 2 * length].decode("utf-16-le", "replace"))
+        elif kind == 0x0102:  # start element; <manifest> is always the first
+            first, step, count = struct.unpack_from("<HHH", data, pos + 24)
+            for i in range(count):
+                _, name, raw = struct.unpack_from("<III", data, pos + 16 + first + i * step)
+                if strings[name] == "package":
+                    return strings[raw]
+            return None
+        pos += size
+    return None
+
+
+@functools.lru_cache(maxsize=None)  # the three packs share almost every app
+def apk_package_id(url):
+    """Return (package id, None) or (None, reason it could not be read)."""
+    try:
+        with zipfile.ZipFile(HttpRangeFile(url)) as apk:
+            package = manifest_package(apk.read("AndroidManifest.xml"))
+        return package, None if package else "no package attribute in the manifest"
+    except (OSError, KeyError, IndexError, ValueError, TypeError,
+            struct.error, zipfile.BadZipFile) as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+
+
+def check_package_id(profile, app, candidates, findings):
+    """Compare the pinned id with the APK Obtainium would preselect on an arm64 device."""
+    names = [n for n in candidates if not re.search(r"x86|armeabi|armv7|arm32", n.lower())]
+    names = names or list(candidates)
+    index = app.get("preferredApkIndex", 0)
+    chosen = names[index] if 0 <= index < len(names) else names[0]
+    package, problem = apk_package_id(candidates[chosen])
+    if problem:
+        findings.warn(profile, app["name"], f"could not read the package id of {chosen}: {problem}")
+    elif package != app["id"] and not app["id"].isdigit():  # all digits = Obtainium placeholder id
+        message = f"{chosen} is package {package!r} but the entry pins {app['id']!r}"
+        if app.get("allowIdChange"):
+            findings.warn(profile, app["name"], f"{message} (allowIdChange is on)")
+        else:
+            findings.error(profile, app["name"], f"{message} - Obtainium will refuse to install it")
+            return False
+    return True
 
 
 def arch_split(apks):
@@ -232,6 +351,7 @@ def check_release(profile, app, findings, token=None):
         )
         return "failed"
 
+    matched = apks
     auto_arch = settings.get("autoApkFilterByArch", True)
     pattern = settings.get("apkFilterRegEx")
     if pattern:
@@ -265,6 +385,10 @@ def check_release(profile, app, findings, token=None):
             profile, name,
             f"{len(apks)} APK variants and no apkFilterRegEx {apks}; index 0 wins",
         )
+
+    urls = {a["name"]: a["browser_download_url"] for a in release["assets"]}
+    if not check_package_id(profile, app, {n: urls[n] for n in matched}, findings):
+        return "failed"
 
     log.debug("[%s] %s -> %s ok", profile, name, release["tag_name"])
     return "ok"
