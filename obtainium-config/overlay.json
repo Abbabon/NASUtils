@@ -31,7 +31,7 @@
       "profiles": ["thor"],
       "reason": "Not present in any upstream pack. AYN Thor only - swaps which physical screen an app renders on.",
       "app": {
-        "id": "com.thorwayfinder.app",
+        "id": "app.wayfinder",
         "url": "https://github.com/Thor-Wayfinder/thor-wayfinder",
         "author": "Thor-Wayfinder",
         "name": "Wayfinder",
@@ -40,9 +40,7 @@
         "overrideSource": "GitHub",
         "allowIdChange": false,
         "additionalSettings": {
-          "about": "AYN Thor: choose which screen an app is displayed on.",
-          "versionDetection": false,
-          "_note_versionDetection": "Tag is 'beta-v0.1' but versionName is '1.0'; leaving detection on would report a permanent phantom update."
+          "about": "AYN Thor: choose which screen an app is displayed on."
         }
       }
     },
@@ -159,6 +157,26 @@
       "patch": {
         "additionalSettings": {
           "apkFilterRegEx": "vanilla"
+        }
+      }
+    },
+    {
+      "slug": "cemu-ds-package-id",
+      "profiles": ["*"],
+      "match": { "url": "https://github.com/sapphirerhodonite/cemu" },
+      "reason": "Release 2.6.097020d-0.0.1 (WatermelonU) changed the package id from info.cemu.cemu to info.cemu.cemu.watermelonu, so Obtainium refuses it with 'Downloaded package ID does not match existing app ID'.",
+      "patch": {
+        "id": "info.cemu.cemu.watermelonu"
+      }
+    },
+    {
+      "slug": "azahar-rf-skip-turnip-releases",
+      "profiles": ["*"],
+      "match": { "id": "io.github.rfandango.azahar" },
+      "reason": "The repo interleaves GPU driver releases ('Turnip for Azahar v53', only a .zip) with app releases titled by commit hash. Obtainium falls back past them, but validate.py checks the newest matching release and fails. Inclusion filter keeps the hash-titled ones.",
+      "patch": {
+        "additionalSettings": {
+          "filterReleaseTitlesByRegEx": "^[0-9a-f]{7,}"
         }
       }
     },
