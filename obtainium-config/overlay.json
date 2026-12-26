@@ -196,9 +196,20 @@
     },
     {
       "slug": "armsx2-android13-apk",
-      "profiles": ["nova"],
+      "profiles": ["thor", "nova"],
       "match": { "id": "com.armsx2" },
-      "reason": "ARMSX2 splits its release by Android SDK level, not by arch (a11-sdk30 / a13-sdk33 / a15-sdk35 / legacy-sdk26), so Obtainium's autoApkFilterByArch cannot disambiguate and preferredApkIndex 0 lands on the Android 11 build. The Retroid Pocket Nova runs Android 13 on an armv9 QCS8550, so pin the a13/sdk33 armv8.2 build. Anchored on the suffix rather than the version so it survives upstream bumps; if ARMSX2 ever drops the a13 build the filter matches nothing and validate.py fails loudly, which is the outcome we want. Merges on top of the '*' armsx2-skip-ios-releases rule (build.py shallow-merges additionalSettings in overlay order). Thor and Odin 2 are left on index 0 until their Android versions are confirmed.",
+      "reason": "ARMSX2 splits its release by Android SDK level, not by arch (a11-sdk30 / a13-sdk33 / a15-sdk35 / legacy-sdk26), so Obtainium's autoApkFilterByArch cannot disambiguate and preferredApkIndex 0 lands on the Android 11 build. The AYN Thor and the Retroid Pocket Nova (armv9 QCS8550) both run Android 13, so pin the a13/sdk33 armv8.2 build. Anchored on the suffix rather than the version so it survives upstream bumps; if ARMSX2 ever drops the a13 build the filter matches nothing and validate.py fails loudly, which is the outcome we want. Merges on top of the '*' armsx2-skip-ios-releases rule (build.py shallow-merges additionalSettings in overlay order). Odin 2 is left on index 0 until its Android version is confirmed.",
+      "patch": {
+        "additionalSettings": {
+          "apkFilterRegEx": "-a13-armv8\\.2-sdk33\\.apk$"
+        }
+      }
+    },
+    {
+      "slug": "armsx3-android13-apk",
+      "profiles": ["thor"],
+      "match": { "id": "com.armsx3" },
+      "reason": "Same SDK-level split as armsx2-android13-apk: index 0 is the Android 11 build. The Thor runs Android 13, so pin a13/sdk33.",
       "patch": {
         "additionalSettings": {
           "apkFilterRegEx": "-a13-armv8\\.2-sdk33\\.apk$"
@@ -217,6 +228,16 @@
       "profiles": ["thor", "nova"],
       "match": { "id": "de.langerhans.odintools" },
       "reason": "AYN Odin-specific system tweaks."
+    },
+    {
+      "profiles": ["thor"],
+      "match": { "id": "446453900" },
+      "reason": "malisx2: Mali GPU drivers (track-only). The Thor has an Adreno GPU."
+    },
+    {
+      "profiles": ["thor"],
+      "match": { "id": "904332840" },
+      "reason": "Obtainium Emulation Pack (track-only). CI already adopts upstream releases weekly, so the notification is noise."
     }
   ]
 }
