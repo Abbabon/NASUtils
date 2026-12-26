@@ -238,6 +238,11 @@
       "profiles": ["thor"],
       "match": { "id": "904332840" },
       "reason": "Obtainium Emulation Pack (track-only). CI already adopts upstream releases weekly, so the notification is noise."
+    },
+    {
+      "profiles": ["thor"],
+      "match": { "id": "me.magnum.melonds" },
+      "reason": "MelonDS: the Thor uses the dual-screen fork WatermelonDS instead."
     }
   ]
 }

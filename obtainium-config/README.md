@@ -128,7 +128,7 @@ is what you want during normal editing. CI uses `--scope all` with the workflow 
 
 | Profile | Device | Base | Apps | Notes |
 | --- | --- | --- | --- | --- |
-| `thor` | AYN Thor | standard | 84 | + Shizuku, Wayfinder, ThorTune; − OdinTools, malisx2, Obtainium Emulation Pack; ARMSX2 and ARMSX3 pinned to the Android-13 APK |
+| `thor` | AYN Thor | standard | 83 | + Shizuku, Wayfinder, ThorTune; − OdinTools, malisx2, Obtainium Emulation Pack, MelonDS; ARMSX2 and ARMSX3 pinned to the Android-13 APK |
 | `odin2` | AYN Odin 2 | standard | 84 | + Shizuku; − WatermelonDS (dual-screen fork) |
 | `nova` | Retroid Pocket Nova | standard | 83 | + Shizuku; − WatermelonDS, OdinTools; ARMSX2 pinned to the Android-13 APK |
 
